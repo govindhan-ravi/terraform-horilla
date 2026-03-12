@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: horilla-app
+  namespace: dev
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+  selector:
+    matchLabels:
+      app: horilla
+  template:
+    metadata:
+      labels:
+        app: horilla
+    spec:
+      containers:
+      - name: horilla-backend
+        image: arunkumarravi08/horilla-backend:latest
+        command: ["/bin/sh", "/app/entrypoint.sh"]
+        ports:
+        - containerPort: 8000
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "512Mi"
+          limits:
+            cpu: "500m"
+            memory: "1Gi"
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: horilla-secrets
+              key: database-url
+      - name: horilla-frontend
+        image: arunkumarravi08/horilla-frontend:latest
+        ports:
+        - containerPort: 80
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+          limits:
+            cpu: "250m"
+            memory: "256Mi"
+        volumeMounts:
+        - name: nginx-conf
+          mountPath: /etc/nginx/conf.d/default.conf
+          subPath: default.conf
+      volumes:
+      - name: nginx-conf
+        configMap:
+          name: nginx-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: horilla-service
+  namespace: dev
+spec:
+  type: LoadBalancer
+  selector:
+    app: horilla
+  ports:
+  - protocol: TCP
+    port: 80
+    targetPort: 80
